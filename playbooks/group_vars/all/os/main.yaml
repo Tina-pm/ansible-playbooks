@@ -1,0 +1,64 @@
+# vim:ts=2:sw=2:et:ai:sts=2
+---
+# =============================================================================
+# Operating system parameters and defaults.
+# =============================================================================
+
+# Default parameters.
+# -----------------------------------------------------------------------------
+
+# Valid values are defined in `tina__supported_distros`.
+os__distribution: debian
+# Accepts a version number, code name, or alias.
+os__distribution_version: latest
+
+# Computed and validated values.
+# -----------------------------------------------------------------------------
+os__info:
+  distribution: '{{ _os_distribution }}'
+  distribution_release: '{{ _os_resolved_distro_name }}'
+  distribution_major_version: '{{ _os_resolved_distro_ver }}'
+  is_current: '{{ _os_distro_is_current }}'
+  os_family: '{{ _os_distro_info.os_family }}'
+
+_os_distribution: '{{ os__distribution | ansible.builtin.lower }}'
+_os_distro_ver: |-
+  {{
+    os__distribution_version | ansible.builtin.string | ansible.builtin.lower
+  }}
+_os_distro_info: |-
+  {{
+    tina__supported_distros[_os_distribution] |
+    ansible.builtin.mandatory(
+      msg='Unsupported distribution: ' + os__distribution)
+  }}
+_os_resolved_distro_name: |-
+  {{
+    _os_distro_ver
+    if _os_distro_ver in _os_distro_info.releases else
+    _os_distro_info.aliases[_os_distro_ver]
+    if _os_distro_ver in _os_distro_info.aliases else
+    _os_distro_ver2name[_os_distro_ver] |
+    ansible.builtin.mandatory(
+      msg='Unsupported distribution version: %s %s' %
+      (os__distribution, os__distribution_version))
+  }}
+_os_resolved_distro_ver: |-
+  {{
+    _os_distro_info.releases[_os_resolved_distro_name] |
+    ansible.builtin.mandatory(
+      msg='Unsupported distribution version: %s %s' %
+      (os__distribution, os__distribution_version))
+  }}
+_os_distro_ver2name: |-
+  {{
+    dict(
+      _os_distro_info.releases.items() |
+      ansible.builtin.map("ansible.builtin.reverse")
+    )
+  }}
+_os_distro_is_current: |-
+    {{
+      _os_resolved_distro_name in (
+        _os_distro_info.get('current') or _os_distro_info.releases)
+    }}

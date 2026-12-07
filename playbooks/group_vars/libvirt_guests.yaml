@@ -41,29 +41,27 @@ vm_volumes: |-
 vm_interfaces: |-
   {{ query('vars', *(query('varnames', '^vm_interface__.*') | sort)) | select }}
 
-# Uses variables computed by 25-apt-calculated.yaml.
+# Uses variables computed by the `os` pseudo-group of variables.
+_vm_def_image_variants:
+  debian: genericcloud
+  ubuntu: server-cloudimg
 vm_image_variant: |-
-  {{
-    'genericcloud' if (apt__vendor | d('debian')) == 'debian' else
-    'server-cloudimg'
-  }}
+  {{ _vm_def_image_variants[os__info.distribution] }}
 vm_image_arch: amd64
 # yamllint disable rule:quoted-strings
-_vm_image_url_debian:
-  "http://cloud.debian.org/images/cloud/{distro_name}/latest/\
-   debian-{distro_ver}-{variant}-{arch}.qcow2"
-_vm_image_url_ubuntu:
-  "https://cloud-images.ubuntu.com/{distro_name}/current/\
-   {distro_name}-{variant}-{arch}.img"
+_vm_def_image_urls:
+  debian:
+    "http://cloud.debian.org/images/cloud/{distro_name}/latest/\
+     debian-{distro_ver}-{variant}-{arch}.qcow2"
+  ubuntu:
+    "https://cloud-images.ubuntu.com/{distro_name}/current/\
+     {distro_name}-{variant}-{arch}.img"
 # yamllint enable rule:quoted-strings
 vm_image_url: |-
   {{
-    (
-      _vm_image_url_debian if (apt__vendor | d('debian')) == 'debian' else
-      _vm_image_url_ubuntu
-    ).format(
-      distro_name=apt__distro_name,
-      distro_ver=apt__distro_ver,
+    _vm_def_image_urls[os__info.distribution].format(
+      distro_name=os__info.distribution_release,
+      distro_ver=os__info.distribution_major_version,
       variant=vm_image_variant,
       arch=vm_image_arch,
     )
