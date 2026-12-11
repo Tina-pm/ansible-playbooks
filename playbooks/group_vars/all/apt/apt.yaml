@@ -4,8 +4,9 @@
 # Reusable defaults and templates for APT role.
 # =============================================================================
 
-apt__enable: true
-apt__distro: trixie
+apt__enable: |-
+  {{ os__info.os_family == 'debian' }}
+apt__distro: '{{ os__info.distribution_release }}'
 
 # Add packages from base_setup.
 apt__packages_to_install__base_setup: '{{ base_setup__pkg_install }}'

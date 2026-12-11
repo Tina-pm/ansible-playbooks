@@ -9,6 +9,17 @@
   hosts: '{{ target_hosts | d("all") }}'
   become: true
   gather_facts: true
+  pre_tasks:
+    - name: Sanity check
+      ansible.builtin.assert:
+        that:
+          - os__info.distribution_release == apt__distro
+        fail_msg: |-
+          OS information mismatch: use `os__distribution` and
+          `os__distribution_version` to define the OS parameters.
+      when: apt__enable
+      tags: apt
+
   roles:
     - role: tina_pm.common.apt
       when: apt__enable

@@ -20,7 +20,7 @@ repos:
       - id: check-symlinks
         exclude: |
           (?x)^(
-            playbooks/group_vars/all/apt/calculated_vars.yaml
+            playbooks/group_vars/all/os/os_distributions.yaml
           )$
       - id: check-toml
       - id: check-xml
