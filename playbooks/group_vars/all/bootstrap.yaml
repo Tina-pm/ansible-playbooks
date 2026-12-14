@@ -20,8 +20,10 @@ bootstrap__vmhost_install_packages__common:
         os__info.distribution_major_version is version('22.04', 'lt')
       ) else 'guestfs-tools'
     }}
+  - lvm2
   - python3-libvirt
   - python3-lxml
+  - qemu-utils
   - virtinst
 
 # Agregation of custom configuration using var prefixes
