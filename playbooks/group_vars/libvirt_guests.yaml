@@ -22,9 +22,14 @@ ansible_host: |-
   {{ vm_name if libvirt__vm_use_qemu_connection | bool else host_fqdn }}
 
 bootstrap__install_packages__libvirt:
-  - ifupdown
   - openssh-server
   - qemu-guest-agent  # Needed for ansible/libvirt connection.
+
+# Packages needed only on Debian-family guests.
+bootstrap__install_packages__libvirt_os: |-
+  {{
+    ['ifupdown'] if os__info.os_family == 'debian' else []
+  }}
 
 # VM definition parameters.
 vm_name: '{{ inventory_hostname_short }}'
@@ -45,9 +50,18 @@ vm_interfaces: |-
 _vm_def_image_variants:
   debian: genericcloud
   ubuntu: server-cloudimg
+  rocky: GenericCloud-Base
 vm_image_variant: |-
   {{ _vm_def_image_variants[os__info.distribution] }}
-vm_image_arch: amd64
+
+# Image architecture by guest distribution. The name is part of the image
+# URL and follows the guest distribution's naming.
+_vm_def_image_archs:
+  debian: amd64
+  ubuntu: amd64
+  rocky: x86_64
+vm_image_arch: |-
+  {{ _vm_def_image_archs[os__info.distribution] }}
 
 # Cloud image URL by guest distribution.
 # yamllint disable rule:quoted-strings
@@ -58,6 +72,9 @@ _vm_def_image_urls:
   ubuntu:
     "https://cloud-images.ubuntu.com/{distro_name}/current/\
      {distro_name}-{variant}-{arch}.img"
+  rocky:
+    "https://dl.rockylinux.org/pub/rocky/{distro_ver}/images/{arch}/\
+     Rocky-{distro_ver}-{variant}.latest.{arch}.qcow2"
 # yamllint enable rule:quoted-strings
 vm_image_url: |-
   {{

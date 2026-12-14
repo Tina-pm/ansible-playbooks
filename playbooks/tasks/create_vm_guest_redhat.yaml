@@ -1,0 +1,45 @@
+# vim:ts=2:sw=2:et:ai:sts=2
+---
+# Customisation of RedHat-family guests before their first boot.
+# Runs on the VM host, with `item` naming the guest domain.
+
+- name: Enable Qemu Guest Agent
+  ansible.builtin.command:
+    argv:
+      - virt-customize
+      - -d
+      - '{{ item }}'
+      - --run-command
+      - systemctl enable qemu-guest-agent
+  changed_when: true
+
+- name: Disable SELinux
+  ansible.builtin.command:
+    argv:
+      - virt-customize
+      - -d
+      - '{{ item }}'
+      - --edit
+      - '/etc/selinux/config: s/^SELINUX=.*/SELINUX=disabled/'
+  changed_when: true
+
+- name: Allow Ansible guest agent RPCs before first boot
+  # RedHat's qemu-guest-agent ships an RPC allowlist (FILTER_RPC_ARGS)
+  # that excludes the guest-exec/guest-file-* commands required by
+  # Ansible's libvirt_qemu connection plugin.
+  ansible.builtin.command:
+    argv:
+      - virt-customize
+      - -d
+      - '{{ item }}'
+      - --run-command
+      - >-
+        sed -i
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-exec,guest-/
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-exec-status,guest-/
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-file-open,guest-/
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-file-write,guest-/
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-file-read,guest-/
+        -e s/--allow-rpcs=guest-/--allow-rpcs=guest-file-close,guest-/
+        /etc/sysconfig/qemu-ga
+  changed_when: true
