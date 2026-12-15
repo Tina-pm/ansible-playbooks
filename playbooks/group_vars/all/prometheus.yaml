@@ -13,6 +13,22 @@ prometheus__rules__base:
   - files/prometheus/rules/cron.rules.yml
   - files/prometheus/rules/alerts.yml
 
+# Host environments.
+# DEPRECATED: poorly defined, to be replaced.
+# -----------------------------------------------------------------------------
+# One of {prod, test, dev}; if not directly defined, can be inferred by group
+# membership. Defaults to `prod`.
+_envs:
+  - prod
+  - test
+  - dev
+env: |-
+  {{
+    (
+      (_envs | intersect(group_names)) or _envs
+    ) | first
+  }}
+
 # Automatic scraping of inventory hosts, segregated by environment.
 # -----------------------------------------------------------------------------
 
