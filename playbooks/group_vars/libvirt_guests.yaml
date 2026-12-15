@@ -9,17 +9,22 @@ libvirt__vm_use_qemu_connection: true
 ansible_connection: |-
   {{
     'community.libvirt.libvirt_qemu' if
-    libvirt__vm_use_qemu_connection | bool else
-    'ansible.builtin.ssh'
+    libvirt__vm_use_qemu_connection is ansible.builtin.truthy(convert_bool=true)
+    else 'ansible.builtin.ssh'
   }}
 ansible_libvirt_uri: |-
   qemu+ssh://{{
+    hostvars[vm_host].get('connection_string') or
     hostvars[vm_host].get('ansible_ssh_host') or
     hostvars[vm_host].get('ansible_host') or
     hostvars[vm_host].get('inventory_hostname')
   }}/system
-ansible_host: |-
-  {{ vm_name if libvirt__vm_use_qemu_connection | bool else host_fqdn }}
+connection_string: |-
+  {{
+    vm_name if
+    libvirt__vm_use_qemu_connection is ansible.builtin.truthy(convert_bool=true)
+    else host_fqdn
+  }}
 
 bootstrap__install_packages__libvirt:
   - ifupdown
