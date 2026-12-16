@@ -8,7 +8,7 @@
   hosts: '{{ target_hosts | d("all") }}'
   become: true
   gather_facts: false
-  strategy: linear
+  strategy: ansible.builtin.linear
   vars:
     interpreter_pkgs:
       - python3

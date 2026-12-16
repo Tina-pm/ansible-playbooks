@@ -5,7 +5,10 @@
 # =============================================================================
 
 # Use FQDNs for connecting, delegate connection details to SSH configuration.
-ansible_host: '{{ host_fqdn }}'
+connection_string: '{{ host_fqdn }}'
+
+# Use indirection to avoid weirdness with magic variable.
+ansible_host: '{{ connection_string }}'
 
 # Override interpreter location depending on OS.
 ansible_python_interpreter: |-

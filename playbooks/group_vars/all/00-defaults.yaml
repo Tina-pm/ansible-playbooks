@@ -28,18 +28,4 @@ link_local_networks:
   - 'fe80::/10'
 
 # Trusted private networks.
-# -----------------------------------------------------------------------------
 trusted_networks: '{{ internal_networks }}'
-
-# Host environments.
-# -----------------------------------------------------------------------------
-envs:
-  - prod
-  - test
-  - dev
-env: |-
-  {{
-    (
-      (group_names | intersect(envs)) or [None]
-    ) | first
-  }}
