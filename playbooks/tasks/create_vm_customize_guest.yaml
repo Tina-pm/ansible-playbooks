@@ -1,0 +1,31 @@
+# vim:ts=2:sw=2:et:ai:sts=2
+---
+- name: Install packages needed for bootstrapping
+  ansible.builtin.command:
+    cmd: |
+      virt-customize -d {{ item }} --install {{
+        ','.join(hostvars[item].bootstrap__install_packages)
+      }}
+  changed_when: true
+
+- name: Disable cloud-init before first boot
+  ansible.builtin.command:
+    cmd: |
+      virt-customize -d {{ item }} --touch /etc/cloud/cloud-init.disabled
+  changed_when: true
+
+- name: Disable systemd-networkd before first boot
+  ansible.builtin.command:
+    cmd: >
+      virt-customize -d {{ item }} --run-command
+        'systemctl mask systemd-networkd.service'
+  changed_when: true
+
+- name: Apply OS-specific customizations before first boot
+  ansible.builtin.include_role:
+    name: tina_pm.common.include_per_os
+  vars:
+    include_per_os__facts: '{{ hostvars[item].os__info }}'
+    include_per_os__type: tasks
+    include_per_os__prefix: create_vm_guest_
+    include_per_os__skip: true
