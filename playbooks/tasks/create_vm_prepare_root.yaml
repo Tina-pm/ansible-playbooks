@@ -1,0 +1,45 @@
+# vim:ts=2:sw=2:et:ai:sts=2
+---
+- name: Download root image
+  ansible.builtin.get_url:
+    url: '{{ hostvars[item].vm_image_url }}'
+    dest: >-
+      {{ libvirt_vm_image_cache_path }}/{{
+        hostvars[item].vm_image_url | basename
+      }}
+    checksum: '{{ hostvars[item].vm_image_checksum | default(omit) }}'
+    mode: '0644'
+
+- name: Create root LV
+  community.general.lvol:
+    vg: '{{ _vg }}'
+    lv: '{{ _lv }}'
+    size: '{{ _size }}'
+    thinpool: '{{ _thinpool }}'
+    state: present
+  vars:
+    _vg: '{{ _root_volume.vg }}'
+    _lv: '{{ _root_volume.lv }}'
+    _size: '{{ _root_volume.size }}'
+    _thinpool: '{{ _root_volume.thinpool | default(omit, true) }}'
+
+- name: Populate root LV from cloud image
+  ansible.builtin.command:
+    argv:
+      - qemu-img
+      - convert
+      - -n
+      - -O
+      - raw
+      - -S
+      - '0'
+      - >-
+        {{ libvirt_vm_image_cache_path }}/{{
+          hostvars[item].vm_image_url | basename
+        }}
+      - >-
+        /dev/{{ _vg }}/{{ _lv }}
+  vars:
+    _vg: '{{ _root_volume.vg }}'
+    _lv: '{{ _root_volume.lv }}'
+  changed_when: true

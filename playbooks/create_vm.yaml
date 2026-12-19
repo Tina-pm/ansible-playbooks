@@ -7,8 +7,11 @@
 # Control variables (set with `--extra-vars=...`):
 #  * `target_hosts`: Comma-separated list of virtual host(s) to install
 #    (mandatory).
-#  * `force_reinstall`: Destroy and re-create existing host definitions and
-#    root volumes.
+#  * `force_recreate`: Stop, undefine, and re-create existing guest
+#    definitions. Reuse the root volume when it exists, or create and
+#    populate it when it is missing.
+#  * `force_wipe_data`: Re-create guest definitions and root volumes from the
+#    cloud image. This implies `force_recreate`.
 #
 # Note: Non-root volume creation, formatting, and mounting is not yet
 # implemented.
@@ -120,8 +123,10 @@
   vars:
     _existing_guests: |-
       {{ _target_hosts | intersect(_defined_vms.list_vms) }}
-    _force: |-
-      {{ force_reinstall | d() | bool }}
+    _wipe_data: |-
+      {{ force_wipe_data | d(false) | bool }}
+    _recreate_vm: |-
+      {{ force_recreate | d(false) | bool or _wipe_data }}
     _root_volume: >-
       {{ hostvars[item].vm_volumes
          | selectattr('root', 'defined')
@@ -131,28 +136,51 @@
     - name: Stop if hosts already exist
       ansible.builtin.assert:
         that:
-          - _force or not _existing_guests
+          - _recreate_vm or not _existing_guests
         quiet: true
         fail_msg: |-
-          The VM hosts already exist: {{ _existing_guests }}.
+          The VMs already exist: {{ _existing_guests }}.
+          Set `force_recreate` or `force_wipe_data` to replace them.
 
-    - name: Stop existing host for reinstall
+    - name: Gather facts about LVM
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', hardware]
+      when: ansible_facts.lvm is not defined
+
+    - name: Record root LV state
+      ansible.builtin.set_fact:
+        _root_lv_exists: >-
+          {{ (_root_lv_exists | d({})) | combine({item: _lv in _lvs}) }}
+      loop: '{{ _target_hosts }}'
+      vars:
+        _vg: '{{ _root_volume.vg }}'
+        _lv: '{{ _root_volume.lv }}'
+        _lvm: '{{ ansible_facts.lvm | d({}) }}'
+        _lvs: >-
+          {{
+            (
+              ((_lvm.get('vgs', {}) or {}).get(_vg, {}) or {})
+              if _lvm is mapping else {}
+            ).get('lvs', {}) or {}
+          }}
+
+    - name: Stop existing host for recreate
       community.libvirt.virt:
         name: '{{ item }}'
         state: shutdown
       loop: '{{ _existing_guests }}'
       when:
-        _existing_guests and _force
+        _existing_guests and _recreate_vm | bool
 
-    - name: Undefine existing host for reinstall
+    - name: Undefine existing host for recreate
       community.libvirt.virt:
         name: '{{ item }}'
         command: undefine
       loop: '{{ _existing_guests }}'
       when:
-        _existing_guests and _force
+        _existing_guests and _recreate_vm | bool
 
-    - name: Remove root LVs when force-reinstalling
+    - name: Remove root LVs when wiping data
       community.general.lvol:
         vg: '{{ _vg }}'
         lv: '{{ _lv }}'
@@ -162,74 +190,13 @@
       vars:
         _vg: '{{ _root_volume.vg }}'
         _lv: '{{ _root_volume.lv }}'
-      when: _force | bool
+      when: _wipe_data | bool
 
-    - name: Check root LVs do not already exist
-      ansible.builtin.command:
-        argv:
-          - lvs
-          - --noheadings
-          - -o
-          - lv_name
-          - '{{ _vg }}'
+    - name: Prepare root volumes and images
+      ansible.builtin.include_tasks:
+        file: tasks/create_vm_prepare_root.yaml
       loop: '{{ _target_hosts }}'
-      vars:
-        _vg: '{{ _root_volume.vg }}'
-        _lv: '{{ _root_volume.lv }}'
-      register: _root_lvs
-      check_mode: false
-      changed_when: false
-      failed_when: >-
-        _root_lvs.rc != 0 or
-        (not (_force | bool) and
-         _lv in (_root_lvs.stdout_lines | map('trim') | list))
-
-    - name: Download root images
-      ansible.builtin.get_url:
-        url: '{{ hostvars[item].vm_image_url }}'
-        dest: >-
-          {{ libvirt_vm_image_cache_path }}/{{
-            hostvars[item].vm_image_url | basename
-          }}
-        checksum: '{{ hostvars[item].vm_image_checksum | default(omit) }}'
-        mode: '0644'
-      loop: '{{ _target_hosts }}'
-
-    - name: Create root LVs
-      community.general.lvol:
-        vg: '{{ _vg }}'
-        lv: '{{ _lv }}'
-        size: '{{ _size }}'
-        thinpool: '{{ _thinpool }}'
-        state: present
-      loop: '{{ _target_hosts }}'
-      vars:
-        _vg: '{{ _root_volume.vg }}'
-        _lv: '{{ _root_volume.lv }}'
-        _size: '{{ _root_volume.size }}'
-        _thinpool: '{{ _root_volume.thinpool | default(omit, true) }}'
-
-    - name: Populate root LVs from cloud images
-      ansible.builtin.command:
-        argv:
-          - qemu-img
-          - convert
-          - -n
-          - -O
-          - raw
-          - -S
-          - '0'
-          - >-
-            {{ libvirt_vm_image_cache_path }}/{{
-              hostvars[item].vm_image_url | basename
-            }}
-          - >-
-            /dev/{{ _vg }}/{{ _lv }}
-      loop: '{{ _target_hosts }}'
-      vars:
-        _vg: '{{ _root_volume.vg }}'
-        _lv: '{{ _root_volume.lv }}'
-      changed_when: true
+      when: _wipe_data or not (_root_lv_exists[item] | d(false))
 
     - name: Define guest domains and volumes
       ansible.builtin.include_role:
@@ -276,39 +243,11 @@
 
     # TODO(Tina): Implement volume formatting and mounting.
 
-    - name: Install packages needed for bootstrapping
-      ansible.builtin.command:
-        cmd: |
-          virt-customize -d {{ item }} --install {{
-            ','.join(hostvars[item].bootstrap__install_packages)
-          }}
+    - name: Customize guest domains before first boot
+      ansible.builtin.include_tasks:
+        file: tasks/create_vm_customize_guest.yaml
       loop: '{{ _target_hosts }}'
-      changed_when: true
-
-    - name: Disable cloud-init before first boot
-      ansible.builtin.command:
-        cmd: |
-          virt-customize -d {{ item }} --touch /etc/cloud/cloud-init.disabled
-      loop: '{{ _target_hosts }}'
-      changed_when: true
-
-    - name: Disable systemd-networkd before first boot
-      ansible.builtin.command:
-        cmd: >
-          virt-customize -d {{ item }} --run-command
-            'systemctl mask systemd-networkd.service'
-      loop: '{{ _target_hosts }}'
-      changed_when: true
-
-    - name: Apply OS-specific customizations before first boot
-      ansible.builtin.include_role:
-        name: tina_pm.common.include_per_os
-      vars:
-        include_per_os__facts: '{{ hostvars[item].os__info }}'
-        include_per_os__type: tasks
-        include_per_os__prefix: create_vm_guest_
-        include_per_os__skip: true
-      loop: '{{ _target_hosts }}'
+      when: _wipe_data or not (_root_lv_exists[item] | d(false))
 
     - name: Start VM domains
       community.libvirt.virt:
