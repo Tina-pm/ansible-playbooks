@@ -220,7 +220,6 @@
           selectattr('1.type', 'equalto', 'volume')
         }}
       register: _editxml
-      check_mode: false
       changed_when: '"No XML diff was generated" not in _editxml.stderr'
 
     - name: Ensure new guest domains are not running
