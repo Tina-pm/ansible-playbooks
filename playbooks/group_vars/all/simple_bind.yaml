@@ -103,7 +103,9 @@ simple_bind__acls__00_auto:
     {% set ext_hosts6 = query('community.dns.lookup', *ext_names, type='AAAA')
     %}
     {{
-      (hosts4 + hosts6 + ext_hosts4 + ext_hosts6) | select('defined')
+      (hosts4 + hosts6 + ext_hosts4 + ext_hosts6) |
+      select('defined') |
+      select('truthy')
     }}
 
 simple_bind__views__00_auto: |-
@@ -141,7 +143,7 @@ simple_bind__secondary_zones__00_managed: |-
   %}
   {% set primaries =
     ((hostaddrs | map(attribute='ip4')) + (hostaddrs | map(attribute='ip6'))) |
-    select('defined')
+    select('defined') | select('truthy')
   %}
   {{
     (_sbind_managed_zones_secondary_config) |
