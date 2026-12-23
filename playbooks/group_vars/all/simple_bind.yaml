@@ -5,7 +5,7 @@
 # =============================================================================
 
 simple_bind__enable: false
-simple_bind__install_ferm_svc: '{{ ferm__enable | bool }}'
+simple_bind__install_ferm_svc: '{{ ferm__enable | ansible.builtin.bool }}'
 
 simple_bind__options__base:
   forward: first
@@ -85,7 +85,7 @@ simple_bind__managed_zones_soa: {}
 
 # List of inventory hostnames to include in the `HOST_RRS` template variable.
 simple_bind__managed_zones_include_hosts: |-
-  {{ groups.site | default(groups.all) | sort }}
+  {{ groups.site | default(groups.all) | ansible.builtin.sort }}
 
 # Generated templates
 # -----------------------------------------------------------------------------
@@ -95,7 +95,7 @@ simple_bind__acls__00_auto:
     {{ internal_networks + ['127.0.0.0/8', '::1/128'] }}
   secondaries: |-
     {% set hostaddrs = (simple_bind__secondary_servers or []) |
-      map('extract', _sbind_inv_hosts.ext) %}
+      ansible.builtin.map('ansible.builtin.extract', _sbind_inv_hosts.ext) %}
     {% set hosts4 = hostaddrs | map(attribute='ip4') %}
     {% set hosts6 = hostaddrs | map(attribute='ip6') %}
     {% set ext_names = simple_bind__ext_secondary_servers or [] %}
@@ -104,8 +104,8 @@ simple_bind__acls__00_auto:
     %}
     {{
       (hosts4 + hosts6 + ext_hosts4 + ext_hosts6) |
-      select('defined') |
-      select('truthy')
+      select('ansible.builtin.defined') |
+      select('ansible.builtin.truthy')
     }}
 
 simple_bind__views__00_auto: |-
@@ -114,42 +114,51 @@ simple_bind__views__00_auto: |-
   }}
 
 simple_bind__primary_zones__00_managed: |-
-  {% filter from_yaml_all %}
+  {% filter ansible.builtin.from_yaml_all %}
   {% if inventory_hostname in simple_bind__primary_servers %}
   {% for conf in simple_bind__managed_zones %}
   {% set src = (
       simple_bind__managed_zones_source_dir,
       conf.view if simple_bind__use_split_views,
       'db.' + conf.zone,
-    ) | select | ansible.builtin.path_join
+    ) | ansible.builtin.select | ansible.builtin.path_join
   %}
   {{
     dict(src=src) |
-    combine(_sbind_managed_zones_primary_config) |
-    combine(simple_bind__managed_zones_primary_config, recursive=True) |
-    combine(conf, recursive=True) |
-    to_yaml(explicit_start=True)
+    ansible.builtin.combine(_sbind_managed_zones_primary_config) |
+    ansible.builtin.combine(
+      simple_bind__managed_zones_primary_config, recursive=True) |
+    ansible.builtin.combine(conf, recursive=True) |
+    ansible.builtin.to_yaml(explicit_start=True)
   }}
   {% endfor %}
   {% endif %}
   {% endfilter %}
 
 simple_bind__secondary_zones__00_managed: |-
-  {% filter from_yaml_all %}
+  {% filter ansible.builtin.from_yaml_all %}
   {% if inventory_hostname in simple_bind__secondary_servers %}
   {% for conf in simple_bind__managed_zones %}
-  {% set hostaddrs = simple_bind__primary_servers | map('extract',
-    _sbind_inv_hosts.int if conf.view == 'internal' else _sbind_inv_hosts.ext)
+  {% set hostaddrs = simple_bind__primary_servers |
+    ansible.builtin.map(
+      'ansible.builtin.extract',
+      _sbind_inv_hosts.int if conf.view == 'internal' else _sbind_inv_hosts.ext)
   %}
   {% set primaries =
-    ((hostaddrs | map(attribute='ip4')) + (hostaddrs | map(attribute='ip6'))) |
-    select('defined') | select('truthy')
+    (
+      (hostaddrs | ansible.builtin.map(attribute='ip4')) +
+      (hostaddrs | ansible.builtin.map(attribute='ip6'))
+    ) |
+    ansible.builtin.select('ansible.builtin.defined') |
+    ansible.builtin.select('ansible.builtin.truthy')
   %}
   {{
     (_sbind_managed_zones_secondary_config) |
-    combine(simple_bind__managed_zones_secondary_config, recursive=True) |
-    combine(dict(zone=conf.zone, view=conf.view, primaries=primaries)) |
-    to_yaml(explicit_start=True)
+    ansible.builtin.combine(
+      simple_bind__managed_zones_secondary_config, recursive=True) |
+    ansible.builtin.combine(
+      dict(zone=conf.zone, view=conf.view, primaries=primaries)) |
+    ansible.builtin.to_yaml(explicit_start=True)
   }}
   {% endfor %}
   {% endif %}
@@ -240,7 +249,8 @@ _sbind_managed_zones_primary_config:
       {% endfilter %}
 
     HOST_RRS: |-
-      {% filter from_yaml_all | combine({}, recursive=True) %}
+      {% filter ansible.builtin.from_yaml_all |
+        ansible.builtin.combine({}, recursive=True) %}
       {% set widths = _sbind_managed_zones_widths %}
       {% for conf in simple_bind__managed_zones %}
       {% set view = conf.view | d('default') %}
@@ -287,8 +297,14 @@ _sbind_managed_zones_primary_config:
       {% endif %}
       {% endif %}
       {% endfor %}
-      {{ {view: {zone: vz.res | join(_sbind_newline)}} |
-        to_yaml(explicit_start=True) }}
+      {{
+        {
+          view: {
+            zone: vz.res | ansible.builtin.join(_sbind_newline),
+          },
+        } |
+        ansible.builtin.to_yaml(explicit_start=True)
+      }}
       {% endfor %}
       {% endfilter %}
 
@@ -300,59 +316,67 @@ _sbind_managed_zones_secondary_config: {}
 simple_bind__options: |-
   {{
     {} | combine(
-      *query('vars',
-        *(query('varnames', '^simple_bind__options__.*') | sort)
+      *query('ansible.builtin.vars',
+        *(query('ansible.builtin.varnames', '^simple_bind__options__.*') |
+        ansible.builtin.sort)
       )
     )
   }}
 
 simple_bind__includes: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__includes__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__includes__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
 
 simple_bind__acls: |-
   {{
     {} | combine(
-      *query('vars',
-        *(query('varnames', '^simple_bind__acls__.*') | sort)
+      *query('ansible.builtin.vars',
+        *(query('ansible.builtin.varnames', '^simple_bind__acls__.*') |
+        ansible.builtin.sort)
       )
     )
   }}
 
 simple_bind__in_view_zones: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__in_view_zones__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__in_view_zones__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
 
 simple_bind__primary_zones: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__primary_zones__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__primary_zones__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
 
 simple_bind__secondary_zones: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__secondary_zones__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__secondary_zones__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
 
 simple_bind__forward_zones: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__forward_zones__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__forward_zones__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
 
 simple_bind__views: |-
   {{
-    query('vars',
-      *(query('varnames', '^simple_bind__views__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars',
+      *(query('ansible.builtin.varnames', '^simple_bind__views__.*') |
+      ansible.builtin.sort)
+    ) | ansible.builtin.sum(start=[])
   }}
