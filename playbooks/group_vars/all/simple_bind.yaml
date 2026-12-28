@@ -40,10 +40,18 @@ simple_bind__ext_secondary_servers: []
 
 # Host variable names to extract FQDN and IP addresses for inventory hosts.
 simple_bind__inventory_fqdn_from: host_fqdn
-simple_bind__inventory_external_ipv4_from: pubnet_host
-simple_bind__inventory_external_ipv6_from: pubnet6_host
-simple_bind__inventory_internal_ipv4_from: privnet_host
-simple_bind__inventory_internal_ipv6_from: privnet6_host
+simple_bind__inventory_external_ipv4_from:
+  - pubnet_host
+  - pubbr_host
+simple_bind__inventory_external_ipv6_from:
+  - pubnet6_host
+  - pubbr6_host
+simple_bind__inventory_internal_ipv4_from:
+  - privnet_host
+  - privbr_host
+simple_bind__inventory_internal_ipv6_from:
+  - privnet6_host
+  - privbr6_host
 
 # Simplified management of zones
 # -----------------------------------------------------------------------------
@@ -169,25 +177,36 @@ _sbind_inv_hosts: |-
   {% for hname, hvars in hostvars.items() %}
   {% set fqdn = hvars[simple_bind__inventory_fqdn_from] | d() %}
   {% if fqdn %}
-  {% set entry = {
-    'int': {
-      hname: {
-        'fqdn': fqdn if fqdn.endswith('.') else fqdn + '.',
-        'ip4': hvars[simple_bind__inventory_internal_ipv4_from] | d(),
-        'ip6': hvars[simple_bind__inventory_internal_ipv6_from] | d(),
+  {% set fqdn = fqdn if fqdn.endswith('.') else fqdn + '.' %}
+  {% set entry = {} %}
+  {% for scope, proto, varnames in (
+    ('int', 4, simple_bind__inventory_internal_ipv4_from),
+    ('int', 6, simple_bind__inventory_internal_ipv6_from),
+    ('ext', 4, simple_bind__inventory_external_ipv4_from),
+    ('ext', 6, simple_bind__inventory_external_ipv6_from),
+  ) %}
+  {% set addr =
+    varnames |
+    tina_pm.common.to_list |
+    ansible.builtin.map('ansible.builtin.extract', hvars) |
+    ansible.builtin.select('ansible.builtin.defined') |
+    ansible.builtin.select('ansible.utils.ipv' ~ proto) |
+    ansible.builtin.first
+  %}
+  {{
+    {
+      scope: {
+        hname: {
+          'fqdn': fqdn,
+          'ip' ~ proto: addr | d(),
+        },
       },
-    },
-    'ext': {
-      hname: {
-        'fqdn': fqdn if fqdn.endswith('.') else fqdn + '.',
-        'ip4': hvars[simple_bind__inventory_external_ipv4_from] | d(),
-        'ip6': hvars[simple_bind__inventory_external_ipv6_from] | d(),
-      },
-    },
-  } %}
-  {{ entry | to_yaml(explicit_start=True) }}
-  {% endif %}
-  {% endfor %}
+    } |
+    to_yaml(explicit_start=True)
+  }}
+  {% endfor %}{# scope, varnames #}
+  {% endif %}{# fqdn #}
+  {% endfor %}{# hname, hvars #}
   {% endfilter %}
 
 _sbind_views_default:
@@ -261,9 +280,9 @@ _sbind_managed_zones_primary_config:
       {% set vz = namespace(res=[]) %}
       {# #}
       {% for hname in simple_bind__managed_zones_include_hosts or [] %}
-      {% set fqdn = hostdir[hname].fqdn | d('') %}
-      {% set addr4 = hostdir[hname].ip4 %}
-      {% set addr6 = hostdir[hname].ip6 %}
+      {% set fqdn = hostdir[hname].fqdn | d() %}
+      {% set addr4 = hostdir[hname].ip4 | d() %}
+      {% set addr6 = hostdir[hname].ip6 | d() %}
       {# #}
       {% if fqdn and addr4 %}
       {% if fqdn.endswith(zsuffix) %}
