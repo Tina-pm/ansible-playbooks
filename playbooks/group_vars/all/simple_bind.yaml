@@ -40,16 +40,14 @@ simple_bind__ext_secondary_servers: []
 
 # Host variable names to extract FQDN and IP addresses for inventory hosts.
 simple_bind__inventory_fqdn_from: host_fqdn
-simple_bind__inventory_external_ipv4_from:
+simple_bind__inventory_external_addrs_from:
   - pubnet_host
   - pubbr_host
-simple_bind__inventory_external_ipv6_from:
   - pubnet6_host
   - pubbr6_host
-simple_bind__inventory_internal_ipv4_from:
+simple_bind__inventory_internal_addrs_from:
   - privnet_host
   - privbr_host
-simple_bind__inventory_internal_ipv6_from:
   - privnet6_host
   - privbr6_host
 
@@ -179,12 +177,11 @@ _sbind_inv_hosts: |-
   {% if fqdn %}
   {% set fqdn = fqdn if fqdn.endswith('.') else fqdn + '.' %}
   {% set entry = {} %}
-  {% for scope, proto, varnames in (
-    ('int', 4, simple_bind__inventory_internal_ipv4_from),
-    ('int', 6, simple_bind__inventory_internal_ipv6_from),
-    ('ext', 4, simple_bind__inventory_external_ipv4_from),
-    ('ext', 6, simple_bind__inventory_external_ipv6_from),
+  {% for scope, varnames in (
+    ('int', simple_bind__inventory_internal_addrs_from),
+    ('ext', simple_bind__inventory_external_addrs_from),
   ) %}
+  {% for proto in 4, 6 %}
   {% set addr =
     varnames |
     tina_pm.common.to_list |
@@ -204,6 +201,7 @@ _sbind_inv_hosts: |-
     } |
     to_yaml(explicit_start=True)
   }}
+  {% endfor %}{# proto #}
   {% endfor %}{# scope, varnames #}
   {% endif %}{# fqdn #}
   {% endfor %}{# hname, hvars #}
