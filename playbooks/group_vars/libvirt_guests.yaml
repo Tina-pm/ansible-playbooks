@@ -4,6 +4,9 @@
 # Reusable defaults for libvirt guests.
 # =============================================================================
 
+# Set default gateway via host using NAT unless we have a public IP address.
+privnet_gw: '{{ hostvars[vm_host].privbr_host if not pubnet_host else None }}'
+
 # Connect using QEMU guest agent.
 libvirt__vm_use_qemu_connection: true
 ansible_connection: |-

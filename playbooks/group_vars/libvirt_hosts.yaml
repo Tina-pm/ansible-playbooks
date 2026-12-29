@@ -4,12 +4,48 @@
 # Reusable defaults for libvirt hosts.
 # =============================================================================
 
-# Define routing configuration.
+# Netconfig add-on: bridge configuration for VMs.
+# -----------------------------------------------------------------------------
+
+pubbr_iface: ~
+pubbr_hwaddr: ~
+pubbr_ports: ~
+pubbr_host: ~
+pubbr_mask: ~
+pubbr_gw: ~
+pubbr_routed_nets: ~
+pubbr6_host: ~
+pubbr6_mask: ~
+pubbr6_gw: ~
+pubbr6_routed_nets: ~
+
+privbr_iface: ~
+privbr_hwaddr: ~
+privbr_host: ~
+privbr_mask: ~
+privbr_gw: ~
+privbr_routed_nets: ~
+privbr6_host: ~
+privbr6_mask: ~
+privbr6_gw: ~
+privbr6_routed_nets: ~
+
+# Parameters for libvirt-related templates.
+# -----------------------------------------------------------------------------
+
+# Regexes for adding veth interfacaes to bridges.
+
+libvirt_hosts__pub_bridge_port_regex: vm-.*-en0
+libvirt_hosts__priv_bridge_port_regex: vm-.*-en1
+
+# Routing configuration.
 
 libvirt_hosts__forwarding: false
 libvirt_hosts__masquerade: false
-libvirt_hosts__forwarding_ext_ifaces: []
-libvirt_hosts__forwarding_int_ifaces: []
+libvirt_hosts__forwarding_ext_ifaces: |-
+  {{ [pubnet_iface, pubbr_iface] | select }}
+libvirt_hosts__forwarding_int_ifaces: |-
+  {{ [privnet_iface, privbr_iface] | select }}
 
 # Needed for network set-up during host's bootstrap.
 bootstrap__install_packages__libvirt:
@@ -156,3 +192,109 @@ libvirt__guest_defs: |-
 
 # Feed the `libvirt_vm` role.
 libvirt_vms: '{{ libvirt__guest_defs.values() }}'
+
+# Netconfig add-on templates.
+# -----------------------------------------------------------------------------
+netconfig__interfaces__10_pubbr: |-
+  {% filter from_yaml %}
+  {% if pubbr_iface %}
+  {% set bridge_ports =
+    'regex %s noregex %s' % (
+      libvirt_hosts__pub_bridge_port_regex, pubbr_ports or '')
+    if libvirt_hosts__pub_bridge_port_regex else
+    pubbr_ports
+  %}
+  {{ pubbr_iface }}:
+    allow: auto
+    config:
+      inet:
+  {% if pubbr_host %}
+        method: static
+        address: '{{ pubbr_host }}/{{ pubbr_mask }}'
+  {% if pubbr_gw %}
+        gateway: {{ pubbr_gw }}
+  {% if not (('%s/%s' % (pubbr_host, pubbr_mask)) |
+      ansible.utils.network_in_network(pubbr_gw)) %}
+        pointopoint: {{ pubbr_gw }}
+  {% endif %}
+  {% endif %}
+  {% if pubbr_routed_nets %}
+        routes: {{ pubbr_routed_nets | to_json }}
+  {% endif %}
+  {% else %}
+        method: manual
+  {% endif %}
+        bridge_hw: '{{ pubbr_hwaddr }}'
+        bridge_ports: {{ bridge_ports }}
+
+  {% if pubbr6_host and pubbr6_mask %}
+      inet6:
+        method: static
+        address: '{{ pubbr6_host }}/{{ pubbr6_mask }}'
+  {% if pubbr6_gw %}
+        gateway: {{ pubbr6_gw }}
+  {% endif %}
+  {% if pubbr6_routed_nets %}
+        routes: {{ pubbr6_routed_nets | to_json }}
+  {% endif %}
+        bridge_ports: none
+        dad-attempts: 0
+        autoconf: 0
+        accept_ra: 0
+  {% endif %}
+  {% else %}
+  {}
+  {% endif %}
+  {% endfilter %}
+
+netconfig__interfaces__11_privbr: |-
+  {% filter from_yaml %}
+  {% if privbr_iface %}
+  {% set bridge_ports =
+    'regex %s noregex %s' % (
+      libvirt_hosts__priv_bridge_port_regex, privbr_ports or '')
+    if libvirt_hosts__priv_bridge_port_regex else
+    privbr_ports
+  %}
+  {{ privbr_iface }}:
+    allow: auto
+    config:
+      inet:
+  {% if privbr_host and privbr_mask %}
+        method: static
+        address: '{{ privbr_host }}/{{ privbr_mask }}'
+  {% if privbr_gw %}
+        gateway: {{ privbr_gw }}
+  {% if not (('%s/%s' % (privbr_host, privbr_mask)) |
+      ansible.utils.network_in_network(privbr_gw)) %}
+        pointopoint: {{ privbr_gw }}
+  {% endif %}
+  {% endif %}
+  {% if privbr_routed_nets %}
+        routes: {{ privbr_routed_nets | to_json }}
+  {% endif %}
+  {% else %}
+        method: manual
+  {% endif %}
+        bridge_hw: '{{ privbr_hwaddr }}'
+        bridge_ports: {{ bridge_ports }}
+
+  {% if privbr6_host and privbr6_mask %}
+      inet6:
+        method: static
+        address: '{{ privbr6_host }}/{{ privbr6_mask }}'
+  {% if privbr6_gw %}
+        gateway: {{ privbr6_gw }}
+  {% endif %}
+  {% if privbr6_routed_nets %}
+        routes: {{ privbr6_routed_nets | to_json }}
+  {% endif %}
+        dad-attempts: 0
+        bridge_ports: none
+        autoconf: 0
+        accept_ra: 0
+  {% endif %}
+  {% else %}
+  {}
+  {% endif %}
+  {% endfilter %}

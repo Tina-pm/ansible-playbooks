@@ -89,10 +89,23 @@ privnet6_gw: |-
 privnet6_routed_nets: []
 privnet6_config_override: ~
 
-# Templates.
+# Agregation of custom configuration using var prefixes
 # -----------------------------------------------------------------------------
 
 netconfig__interfaces: |-
+  {% set _varnames =
+    query('ansible.builtin.varnames', '^netconfig__interfaces__.*') |
+    ansible.builtin.sort
+  %}
+  {{
+    {} | ansible.builtin.combine(
+      *query('ansible.builtin.vars', *_varnames), recursive=True)
+  }}
+
+# Templates.
+# -----------------------------------------------------------------------------
+
+netconfig__interfaces__00_base: |-
   {{
     _netconfig__interfaces |
     combine({
