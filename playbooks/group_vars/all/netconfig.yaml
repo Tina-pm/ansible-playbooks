@@ -121,8 +121,8 @@ _netconfig__interfaces: |-
   {% endif %}
     config:
 
-  {% if pubnet_host %}
       inet:
+  {% if pubnet_host %}
         method: static
         address: {{ pubnet_net }}
         gateway: {{ pubnet_gw | to_yaml }}
@@ -130,10 +130,12 @@ _netconfig__interfaces: |-
     not (pubnet_net | ansible.utils.network_in_network(pubnet_gw)) %}
         pointopoint: {{ pubnet_gw }}
   {% endif %}
-        pre-up: /sbin/ip addr flush dev $IFACE || true
   {% if pubnet_routed_nets %}
         routes: {{ pubnet_routed_nets | to_yaml(default_flow_style=True) }}
   {% endif %}
+        pre-up: /sbin/ip addr flush dev $IFACE || true
+  {% else %}
+        method: manual
   {% endif %}
 
   {% if pubnet6_host %}
@@ -141,11 +143,11 @@ _netconfig__interfaces: |-
         method: static
         address: {{ pubnet6_host }}/{{ pubnet6_mask }}
         gateway: {{ pubnet6_gw | to_yaml }}
-        autoconf: 0
-        accept_ra: 0
   {% if pubnet6_routed_nets %}
         routes: {{ pubnet6_routed_nets | to_yaml(default_flow_style=True) }}
   {% endif %}
+        autoconf: 0
+        accept_ra: 0
   {% endif %}
   {% endif %}
 
@@ -159,8 +161,8 @@ _netconfig__interfaces: |-
   {% endif %}
     config:
 
-  {% if privnet_host %}
       inet:
+  {% if privnet_host %}
         method: static
         address: {{ privnet_net }}
         gateway: {{ privnet_gw | to_yaml }}
@@ -168,22 +170,25 @@ _netconfig__interfaces: |-
     not (privnet_net | ansible.utils.network_in_network(privnet_gw)) %}
         pointopoint: {{ privnet_gw }}
   {% endif %}
-        pre-up: /sbin/ip addr flush dev $IFACE || true
   {% if privnet_routed_nets %}
         routes: {{ privnet_routed_nets | to_yaml(default_flow_style=True) }}
   {% endif %}
+        pre-up: /sbin/ip addr flush dev $IFACE || true
+  {% else %}
+        method: manual
   {% endif %}
 
   {% if privnet6_host %}
+
       inet6:
         method: static
         address: {{ privnet6_host }}/{{ privnet6_mask }}
         gateway: {{ privnet6_gw | to_yaml }}
-        autoconf: 0
-        accept_ra: 0
   {% if privnet6_routed_nets %}
         routes: {{ privnet6_routed_nets | to_yaml(default_flow_style=True) }}
   {% endif %}
+        autoconf: 0
+        accept_ra: 0
   {% endif %}
   {% endif %}
   {% endfilter %}
