@@ -176,7 +176,6 @@ _sbind_inv_hosts: |-
   {% set fqdn = hvars[simple_bind__inventory_fqdn_from] | d() %}
   {% if fqdn %}
   {% set fqdn = fqdn if fqdn.endswith('.') else fqdn + '.' %}
-  {% set entry = {} %}
   {% for scope, varnames in (
     ('int', simple_bind__inventory_internal_addrs_from),
     ('ext', simple_bind__inventory_external_addrs_from),
