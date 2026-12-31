@@ -24,12 +24,15 @@
     _vm_hosts: |-
       {{
         ansible_play_hosts_all |
-        intersect(groups['libvirt_guests']) |
-        map('extract', hostvars, 'vm_host') |
-        unique
+        ansible.builtin.intersect(groups['libvirt_guests']) |
+        ansible.builtin.map('extract', hostvars, 'vm_host') |
+        ansible.builtin.unique
       }}
     _invalid_hosts: |-
-      {{ ansible_play_hosts_all | difference(groups['libvirt_guests']) }}
+      {{
+        ansible_play_hosts_all |
+        ansible.builtin.difference(groups['libvirt_guests'])
+      }}
   tasks:
     - name: Check target hosts are in libvirt_guests group
       ansible.builtin.assert:
@@ -49,19 +52,30 @@
         quiet: true
         fail_msg: |-
           No cloud image is defined for {{ os__info.distribution }}
-          ({{ inventory_hostname }}). Supported distributions:
-          {{ _vm_def_image_variants.keys() | list | sort | join(', ') }}.
-          Set `os__distribution` to a supported value.
+          ({{ inventory_hostname }}).
+          Supported distributions: {{
+            _vm_def_image_variants.keys() |
+            ansible.builtin.list |
+            ansible.builtin.sort |
+            ansible.builtin.join(', ')
+          }}. Set `os__distribution` to a supported value.
 
     - name: Check image volume is defined
       ansible.builtin.assert:
         that:
           - >-
-            vm_volumes | selectattr('root', 'defined') |
-            selectattr('root') | list | length == 1
+            vm_volumes |
+            ansible.builtin.selectattr('root', 'ansible.builtin.defined') |
+            ansible.builtin.selectattr('root') |
+            ansible.builtin.list |
+            ansible.builtin.length == 1
           - >-
-            (vm_volumes | selectattr('root', 'defined') |
-             selectattr('root') | first).vg is defined
+            (
+              vm_volumes |
+              ansible.builtin.selectattr('root', 'ansible.builtin.defined') |
+              ansible.builtin.selectattr('root') |
+              ansible.builtin.first
+            ).vg is ansible.builtin.defined
         quiet: true
         fail_msg: |-
           Exactly one volume with `root: true` and a volume group
@@ -109,11 +123,15 @@
       ansible.builtin.set_fact:
         _defined_pool_vols: |-
           {% with %}
-          {% set _facts = ansible_facts['libvirt_pools'] | dict2items |
-            subelements('value.volumes')
+          {% set _facts =
+            ansible_facts['libvirt_pools'] |
+            ansible.builtin.dict2items |
+            ansible.builtin.subelements('value.volumes')
           %}
           {{
-            _facts | map(attribute='0.key') | zip(_facts | map(attribute='1'))
+            _facts |
+            ansible.builtin.map(attribute='0.key') |
+            ansible.builtin.zip(_facts | ansible.builtin.map(attribute='1'))
           }}
           {% endwith %}
 
@@ -122,20 +140,20 @@
   become: true
   vars:
     _existing_guests: |-
-      {{ _target_hosts | intersect(_defined_vms.list_vms) }}
+      {{ _target_hosts | ansible.builtin.intersect(_defined_vms.list_vms) }}
     _wipe_data: |-
-      {{ force_wipe_data | d(false) | bool }}
+      {{ force_wipe_data | d(false) | ansible.builtin.bool }}
     _recreate_vm: |-
-      {{ force_recreate | d(false) | bool or _wipe_data }}
+      {{ force_recreate | d(false) | ansible.builtin.bool or _wipe_data }}
     _root_volume: >-
       {{ hostvars[item].vm_volumes
-         | selectattr('root', 'defined')
-         | selectattr('root')
-         | first }}
+         | ansible.builtin.selectattr('root', 'ansible.builtin.defined')
+         | ansible.builtin.selectattr('root')
+         | ansible.builtin.first }}
     _root_volume_exists: >-
       {{
         ansible_facts.lvm.vgs[_root_volume.vg].lvs[_root_volume.lv]
-        is defined
+        is ansible.builtin.defined
       }}
   tasks:
     - name: Stop if hosts already exist
@@ -150,7 +168,7 @@
     - name: Gather facts about LVM
       ansible.builtin.setup:
         gather_subset: ['!all', '!min', hardware]
-      when: ansible_facts.lvm is not defined
+      when: ansible_facts.lvm is not ansible.builtin.defined
 
     - name: Stop existing host for recreate
       community.libvirt.virt:
@@ -206,7 +224,7 @@
           {% set opts = (
               None if ansible_check_mode else '--define',
               '--print-diff' if ansible_diff_mode else None,
-            ) | select | join(' ') %}
+            ) | ansible.builtin.select | ansible.builtin.join(' ') %}
           virt-xml {{ opts }}
           --edit source.pool={{ pool }},source.volume={{ vol }}
           --disk type=block,source.pool=,source.volume=,source.dev={{ dev }}
@@ -215,9 +233,9 @@
       loop: |-
         {{
           _target_hosts |
-          map('extract', libvirt__guest_defs) |
-          subelements('volumes', {'skip_missing': True}) |
-          selectattr('1.type', 'equalto', 'volume')
+          ansible.builtin.map('ansible.builtin.extract', libvirt__guest_defs) |
+          ansible.builtin.subelements('volumes', {'skip_missing': True}) |
+          ansible.builtin.selectattr('1.type', 'ansible.builtin.eq', 'volume')
         }}
       register: _editxml
       check_mode: false

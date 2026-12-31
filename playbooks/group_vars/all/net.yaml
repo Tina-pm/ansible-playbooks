@@ -11,9 +11,10 @@ net__enable: false
 
 net__interfaces: |-
   {{
-    {} | combine(
-      *query('vars',
-        *(query('varnames', '^net__interfaces__.*') | sort)
-      )
+    {} | ansible.builtin.combine(
+      *query('ansible.builtin.vars', *(
+        query('ansible.builtin.varnames', '^net__interfaces__.*') |
+        ansible.builtin.sort
+      ))
     )
   }}

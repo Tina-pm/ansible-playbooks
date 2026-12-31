@@ -108,22 +108,22 @@ netconfig__interfaces: |-
 netconfig__interfaces__00_base: |-
   {{
     _netconfig__interfaces |
-    combine({
+    ansible.builtin.combine({
       pubnet_iface: {'config': {'inet': pubnet_config_override}},
     } if pubnet_iface and pubnet_config_override else {}, recursive=True) |
-    combine({
+    ansible.builtin.combine({
       pubnet_iface: {'config': {'inet6': pubnet6_config_override}},
     } if pubnet_iface and pubnet6_config_override else {}, recursive=True) |
-    combine({
+    ansible.builtin.combine({
       privnet_iface: {'config': {'inet': privnet_config_override}},
     } if privnet_iface and privnet_config_override else {}, recursive=True) |
-    combine({
+    ansible.builtin.combine({
       privnet_iface: {'config': {'inet6': privnet6_config_override}},
     } if privnet_iface and privnet6_config_override else {}, recursive=True)
   }}
 
 _netconfig__interfaces: |-
-  {% filter from_yaml %}
+  {% filter ansible.builtin.from_yaml %}
   {% if pubnet_iface %}
   {% set pubnet_net = '%s/%s' % (pubnet_host, pubnet_mask) %}
   {{ pubnet_iface }}:
@@ -144,7 +144,9 @@ _netconfig__interfaces: |-
         pointopoint: {{ pubnet_gw }}
   {% endif %}
   {% if pubnet_routed_nets %}
-        routes: {{ pubnet_routed_nets | to_yaml(default_flow_style=True) }}
+        routes: {{
+          pubnet_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         pre-up: /sbin/ip addr flush dev $IFACE || true
   {% else %}
@@ -157,7 +159,9 @@ _netconfig__interfaces: |-
         address: {{ pubnet6_host }}/{{ pubnet6_mask }}
         gateway: {{ pubnet6_gw | to_yaml }}
   {% if pubnet6_routed_nets %}
-        routes: {{ pubnet6_routed_nets | to_yaml(default_flow_style=True) }}
+        routes: {{
+          pubnet6_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         autoconf: 0
         accept_ra: 0
@@ -178,13 +182,15 @@ _netconfig__interfaces: |-
   {% if privnet_host %}
         method: static
         address: {{ privnet_net }}
-        gateway: {{ privnet_gw | to_yaml }}
+        gateway: {{ privnet_gw | ansible.builtin.to_yaml }}
   {% if privnet_gw and
     not (privnet_net | ansible.utils.network_in_network(privnet_gw)) %}
         pointopoint: {{ privnet_gw }}
   {% endif %}
   {% if privnet_routed_nets %}
-        routes: {{ privnet_routed_nets | to_yaml(default_flow_style=True) }}
+        routes: {{
+          privnet_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         pre-up: /sbin/ip addr flush dev $IFACE || true
   {% else %}
@@ -198,7 +204,10 @@ _netconfig__interfaces: |-
         address: {{ privnet6_host }}/{{ privnet6_mask }}
         gateway: {{ privnet6_gw | to_yaml }}
   {% if privnet6_routed_nets %}
-        routes: {{ privnet6_routed_nets | to_yaml(default_flow_style=True) }}
+        routes: {{
+          privnet6_routed_nets |
+          ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         autoconf: 0
         accept_ra: 0

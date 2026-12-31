@@ -141,15 +141,17 @@ libvirt_host_pools__common:
 # (e.g. libvirt_host_pools__mypools).
 libvirt_host_pools: |-
   {{
-    query('vars',
-      *(query('varnames', '^libvirt_host_pools__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars', *(
+      query('ansible.builtin.varnames', '^libvirt_host_pools__.*') |
+      ansible.builtin.sort
+    )) | ansible.builtin.sum(start=[])
   }}
 libvirt_host_networks: |-
   {{
-    query('vars',
-      *(query('varnames', '^libvirt_host_networks__.*') | sort)
-    ) | sum(start=[])
+    query('ansible.builtin.vars', *(
+      query('ansible.builtin.varnames', '^libvirt_host_networks__.*') |
+      ansible.builtin.sort
+    )) | ansible.builtin.sum(start=[])
   }}
 
 # Overwrite values in the VM definitions.
@@ -166,14 +168,13 @@ libvirt__vms_forced:
 # to this host.
 libvirt__local_guests: |-
   {{
-    hostvars |
-    dict2items |
-    json_query(_libvirt__my_guests_q) |
-    sort
+    hostvars.items() |
+    ansible.builtin.selectattr('1.vm_host', 'ansible.builtin.defined') |
+    ansible.builtin.selectattr(
+      '1.vm_host', 'ansible.builtin.eq', inventory_hostname) |
+    ansible.builtin.map(attribute='0') |
+    ansible.builtin.sort
   }}
-
-_libvirt__my_guests_q: >-
-  [?value.vm_host == '{{ inventory_hostname }}' && value.libvirt__vm_def].key
 
 # Compile VM definitions for hosts in `libvirt__define_guests`, which defaults
 # to `libvirt__local_guests`.
@@ -182,10 +183,11 @@ libvirt__guest_defs: |-
   {{
     dict(
       libvirt__define_guests |
-      zip(
+      ansible.builtin.zip(
         libvirt__define_guests |
-        map('extract', hostvars, 'libvirt__vm_def') |
-        map('combine', libvirt__vms_forced)
+        ansible.builtin.map(
+          'ansible.builtin.extract', hostvars, 'libvirt__vm_def') |
+        ansible.builtin.map('ansible.builtin.combine', libvirt__vms_forced)
       )
     )
   }}
@@ -219,7 +221,9 @@ netconfig__interfaces__10_pubbr: |-
   {% endif %}
   {% endif %}
   {% if pubbr_routed_nets %}
-        routes: {{ pubbr_routed_nets | to_json }}
+        routes: {{
+          pubbr_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
   {% else %}
         method: manual
@@ -235,7 +239,9 @@ netconfig__interfaces__10_pubbr: |-
         gateway: {{ pubbr6_gw }}
   {% endif %}
   {% if pubbr6_routed_nets %}
-        routes: {{ pubbr6_routed_nets | to_json }}
+        routes: {{
+          pubbr6_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         bridge_ports: none
         dad-attempts: 0
@@ -271,7 +277,9 @@ netconfig__interfaces__11_privbr: |-
   {% endif %}
   {% endif %}
   {% if privbr_routed_nets %}
-        routes: {{ privbr_routed_nets | to_json }}
+        routes: {{
+          privbr_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
   {% else %}
         method: manual
@@ -287,7 +295,9 @@ netconfig__interfaces__11_privbr: |-
         gateway: {{ privbr6_gw }}
   {% endif %}
   {% if privbr6_routed_nets %}
-        routes: {{ privbr6_routed_nets | to_json }}
+        routes: {{
+          privbr6_routed_nets | ansible.builtin.to_yaml(default_flow_style=True)
+        }}
   {% endif %}
         dad-attempts: 0
         bridge_ports: none

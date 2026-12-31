@@ -5,7 +5,7 @@
     url: '{{ hostvars[item].vm_image_url }}'
     dest: >-
       {{ libvirt_vm_image_cache_path }}/{{
-        hostvars[item].vm_image_url | basename
+        hostvars[item].vm_image_url | ansible.builtin.basename
       }}
     checksum: '{{ hostvars[item].vm_image_checksum | default(omit) }}'
     mode: '0644'
@@ -35,7 +35,7 @@
       - '0'
       - >-
         {{ libvirt_vm_image_cache_path }}/{{
-          hostvars[item].vm_image_url | basename
+          hostvars[item].vm_image_url | ansible.builtin.basename
         }}
       - >-
         /dev/{{ _vg }}/{{ _lv }}
