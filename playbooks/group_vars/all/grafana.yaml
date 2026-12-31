@@ -29,13 +29,13 @@ _grafana_ldap_listen: |-
     (
       _grafana_ldaps_svc if _grafana_ldap_use_ldaps else
       _grafana_ldap_svc
-    ).get('listen') |
+    )['listen'].split(':') |
     mandatory(msg='Missing listen parameter in GLAuth configuration')
   }}
-grafana__ldap__servers__host: '{{ _grafana_ldap_listen.split(":")[0] }}'
+grafana__ldap__servers__host: '{{ _grafana_ldap_listen[0] }}'
 # TODO: grafana__ldap__servers__port must contain an int instead of a string
 # Fixed in roles/grafana/templates/ldap.toml.j2
-grafana__ldap__servers__port: '{{ _grafana_ldap_listen.split(":")[1] }}'
+grafana__ldap__servers__port: '{{ _grafana_ldap_listen[1] }}'
 grafana__ldap__servers__use_ssl: '{{ _grafana_ldap_use_ldaps }}'
 grafana__ldap__servers__start_tls: '{{
   not _grafana_ldap_use_ldaps or _grafana_ldap_svc.get("tls") }}'
