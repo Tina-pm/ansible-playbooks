@@ -55,6 +55,7 @@ vm_interfaces: |-
   {{ query('vars', *(query('varnames', '^vm_interface__.*') | sort)) | select }}
 
 # Image variant by guest distribution.
+# Uses variables computed by the `os` pseudo-group of variables.
 _vm_def_image_variants:
   debian: genericcloud
   ubuntu: server-cloudimg
@@ -94,38 +95,60 @@ vm_image_url: |-
     )
   }}
 
-# Name of the root disk volume. Set `root: true` on the volume that
-# should receive the guest image.
-vm_root_lv: vm-{{ inventory_hostname_short }}-root
+# Volume & volume group name for the root disk volume. Set `root: true` on the
+# volume that should receive the guest image.
+libvirt_hosts__vm_root_lv: vm-{{ vm_name }}-root
+libvirt_hosts__vm_root_vg: vg0
 
+# FIXME: separate lvm creation and provisioning.
 vm_volume__00_root:
   root: true  # Volume that receives the guest image.
-  lv: '{{ vm_root_lv }}'
-  vg: vg0
+  lv: '{{ libvirt_hosts__vm_root_lv }}'
+  vg: '{{ libvirt_hosts__vm_root_vg }}'
   thinpool: ~  # Name of an existing thin pool in vg, if any.
   target: vda
   type: block
   size: 10G
   format: raw
-  mount: ~  # Partitioned device.
 
-_host_iface_prefix: |-
-  {% set _len = ('vm-%s-en0' % vm_name) | length %}
-  {{ 'vm-%s' % (vm_name if _len <= 15 else vm_name[:15 - _len]) }}
+# Interface names on the host, must match pubbr_iface and the like.
+libvirt_hosts__pub_bridge: vmbr0
+libvirt_hosts__priv_bridge: vmbr1
+
+libvirt_hosts__veth_name_template: vm-%(vm_name)s-%(veth_name)s
+libvirt_hosts__pub_veth_name: en0
+libvirt_hosts__priv_veth_name: en1
+
+# Ensure the maximum interface name length (15) is not exceeded.
+_veth_names: |-
+  {% filter ansible.builtin.from_yaml_all %}
+  {% set _maxlen = 15 %}
+  {% set _tmpl = libvirt_hosts__veth_name_template %}
+  {% for base in libvirt_hosts__pub_veth_name, libvirt_hosts__priv_veth_name %}
+  {% set _len = (_tmpl % dict(vm_name=vm_name, veth_name=base)) |
+    ansible.builtin.length %}
+  {% set _trimmed = vm_name if _len <= _maxlen else vm_name[:_maxlen - _len] %}
+  {{
+    (_tmpl % dict(vm_name=_trimmed, veth_name=base)) |
+    ansible.builtin.to_yaml(explicit_start=True)
+  }}
+  {% endfor %}
+  {% endfilter %}
+
 vm_interface__00_pubbr:
   type: bridge
   mac: '{{ pubnet_hwaddr }}'
   source:
-    dev: vmbr0
+    dev: '{{ libvirt_hosts__pub_bridge }}'
   target:
-    dev: '{{ _host_iface_prefix }}-en0'
+    dev: '{{ _veth_names[0] }}'
 vm_interface__01_privbr:
   type: bridge
   mac: '{{ privnet_hwaddr }}'
   source:
-    dev: vmbr1
+    dev: '{{ libvirt_hosts__priv_bridge }}'
   target:
-    dev: '{{ _host_iface_prefix }}-en1'
+    dev: '{{ _veth_names[1] }}'
 
 # Construct complete VM definition.
 libvirt__vm_def: |-
